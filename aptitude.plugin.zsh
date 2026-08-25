@@ -2,8 +2,7 @@
 # aptitude.plugin.zsh
 # Antidote-compatible Aptitude helpers for Zsh
 #
-# Antidote:
-#   git clone https://github.com/<user>/aptitude.plugin.zsh
+# Antidote: git clone https://github.com/contactsetya-maker/aptitude/aptitude.plugin.zsh
 #
 # Then in ~/.zsh_plugins.txt:
 #   <user>/aptitude.plugin.zsh
