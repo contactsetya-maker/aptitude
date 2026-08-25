@@ -2,14 +2,28 @@
 # aptitude.plugin.zsh
 # Antidote-compatible Aptitude helpers for Zsh
 #
-# Antidote: git clone https://github.com/contactsetya-maker/aptitude/aptitude.plugin.zsh
+# Repository:
+#   https://github.com/contactsetya-maker/aptitude
 #
-# Then in ~/.zsh_plugins.txt:
-#   <user>/aptitude.plugin.zsh
+# ~/.zsh_plugins.txt:
+#   contactsetya-maker/aptitude
+#
 # =============================================================================
 
-# Guard against loading twice.
-(( $+functions[ap-install] )) && return 0
+# -----------------------------------------------------------------------------
+# Guard
+# -----------------------------------------------------------------------------
+
+(( ${+_APTITUDE_PLUGIN_LOADED} )) && return 0
+typeset -g _APTITUDE_PLUGIN_LOADED=1
+
+# -----------------------------------------------------------------------------
+# Requirements
+# -----------------------------------------------------------------------------
+
+if (( ! $+commands[aptitude] )); then
+    return 0
+fi
 
 # -----------------------------------------------------------------------------
 # Options
@@ -35,6 +49,18 @@ alias aph='aptitude why'
 alias apwn='aptitude why-not'
 
 # -----------------------------------------------------------------------------
+# Internal command runner
+# -----------------------------------------------------------------------------
+
+_apitude_sudo() {
+    if [[ -n "$APTITUDE_SUDO" ]]; then
+        command "$APTITUDE_SUDO" aptitude "$@"
+    else
+        command aptitude "$@"
+    fi
+}
+
+# -----------------------------------------------------------------------------
 # Package helpers
 # -----------------------------------------------------------------------------
 
@@ -44,7 +70,7 @@ ap-install() {
         return 1
     }
 
-    "$APTITUDE_SUDO" aptitude install "$@"
+    _apitude_sudo install "$@"
 }
 
 ap-remove() {
@@ -53,7 +79,7 @@ ap-remove() {
         return 1
     }
 
-    "$APTITUDE_SUDO" aptitude remove "$@"
+    _apitude_sudo remove "$@"
 }
 
 ap-purge() {
@@ -62,7 +88,7 @@ ap-purge() {
         return 1
     }
 
-    "$APTITUDE_SUDO" aptitude purge "$@"
+    _apitude_sudo purge "$@"
 }
 
 ap-search() {
@@ -71,7 +97,7 @@ ap-search() {
         return 1
     }
 
-    aptitude search "$@"
+    command aptitude search "$@"
 }
 
 ap-show() {
@@ -80,7 +106,7 @@ ap-show() {
         return 1
     }
 
-    aptitude show "$@"
+    command aptitude show "$@"
 }
 
 # -----------------------------------------------------------------------------
@@ -88,39 +114,39 @@ ap-show() {
 # -----------------------------------------------------------------------------
 
 ap-update() {
-    "$APTITUDE_SUDO" aptitude update
+    _apitude_sudo update
 }
 
 ap-upgrade() {
-    "$APTITUDE_SUDO" aptitude safe-upgrade "$@"
+    _apitude_sudo safe-upgrade "$@"
 }
 
 ap-full-upgrade() {
-    "$APTITUDE_SUDO" aptitude full-upgrade "$@"
+    _apitude_sudo full-upgrade "$@"
 }
 
 ap-refresh() {
-    ap-update || return
+    ap-update || return 1
     ap-upgrade "$@"
 }
 
 ap-maintain() {
-    ap-update || return
-    ap-upgrade || return
-    ap-autoremove || return
+    ap-update || return 1
+    ap-upgrade || return 1
+    ap-autoremove || return 1
     ap-autoclean
 }
 
 ap-autoremove() {
-    "$APTITUDE_SUDO" aptitude autoremove "$@"
+    _apitude_sudo autoremove "$@"
 }
 
 ap-clean() {
-    "$APTITUDE_SUDO" aptitude clean
+    _apitude_sudo clean
 }
 
 ap-autoclean() {
-    "$APTITUDE_SUDO" aptitude autoclean
+    _apitude_sudo autoclean
 }
 
 # -----------------------------------------------------------------------------
@@ -128,19 +154,19 @@ ap-autoclean() {
 # -----------------------------------------------------------------------------
 
 ap-installed() {
-    aptitude search '~i'
+    command aptitude search '~i'
 }
 
 ap-upgradable() {
-    aptitude search '~U'
+    command aptitude search '~U'
 }
 
 ap-manual() {
-    aptitude search '!~M'
+    command aptitude search '!~M'
 }
 
 ap-auto() {
-    aptitude search '~M'
+    command aptitude search '~M'
 }
 
 # -----------------------------------------------------------------------------
@@ -153,7 +179,7 @@ ap-why() {
         return 1
     }
 
-    aptitude why "$@"
+    command aptitude why "$@"
 }
 
 ap-why-not() {
@@ -162,7 +188,7 @@ ap-why-not() {
         return 1
     }
 
-    aptitude why-not "$@"
+    command aptitude why-not "$@"
 }
 
 # -----------------------------------------------------------------------------
@@ -178,21 +204,21 @@ ap-pick() {
     local package
 
     package="$(
-        aptitude search '~i' 2>/dev/null |
+        command aptitude search '~i' 2>/dev/null |
             sed -n 's/^i  \([^ ]*\).*/\1/p' |
             fzf --prompt='Package> '
-    )" || return
+    )" || return 1
 
-    [[ -n "$package" ]] || return
+    [[ -n "$package" ]] || return 0
 
-    aptitude show "$package"
+    command aptitude show "$package"
 }
 
 # -----------------------------------------------------------------------------
 # Completion
 # -----------------------------------------------------------------------------
 
-if (( $+commands[aptitude] )); then
+if (( $+functions[compdef] )); then
 
     _aptitude_plugin() {
         local -a commands
@@ -216,13 +242,14 @@ if (( $+commands[aptitude] )); then
 
         if (( CURRENT == 2 )); then
             _describe 'aptitude command' commands
-            return
+            return 0
         fi
 
         _message 'package name or pattern'
     }
 
     compdef _aptitude_plugin aptitude
+
 fi
 
 # -----------------------------------------------------------------------------
@@ -242,7 +269,7 @@ Aliases
   app      aptitude purge
   apu      aptitude update
   apug     update + safe-upgrade
-  apf       full-upgrade
+  apf      full-upgrade
   aps      search
   apw      show
   apl      list
@@ -295,3 +322,9 @@ Examples
   ap-maintain
 EOF
 }
+
+# -----------------------------------------------------------------------------
+# Cleanup
+# -----------------------------------------------------------------------------
+
+unset -f _apitude_sudo 2>/dev/null
